@@ -9,15 +9,28 @@ client = OpenAI(
     api_key=os.getenv("API_KEY") #ollama not use it but we use openai style api
 )
 
-response = client.chat.completions.create(
-    model=os.getenv("MODEL"),
-    messages=[
-        {
-            "role": "user",
-            "content": "Hello!"
-        }
-    ]
-)
+messages = []
 
-print("Response:")
-print(response.choices[0].message.content)
+while True:
+    user_input = input("\nAman: ")
+
+    if user_input.lower() in ["exit", "quit"]:
+        break
+    
+    messages.append({
+        "role": "user",
+        "content": user_input
+    })
+
+    response = client.chat.completions.create(
+        model=os.getenv("MODEL"),
+        messages=messages
+    )
+
+    messages.append({
+        "role": "assistant",
+        "content": response.choices[0].message.content
+    })
+
+    print("Response:")
+    print(response.choices[0].message.content)
