@@ -17,6 +17,8 @@ messages.append({
     "content": "Act as a humble assistant"
 })
 
+MAX_STEPS = 5
+
 while True:
     user_input = input("\nAman: ")
 
@@ -28,33 +30,47 @@ while True:
         "content": user_input
     })
 
-    response = client.chat.completions.create(
-        model=os.getenv("MODEL"),
-        messages=messages,
-        tools=TOOLS
-    )
+    #chained tool calling
+    for step in range(MAX_STEPS):
+        response = client.chat.completions.create(
+                model=os.getenv("MODEL"),
+                messages=messages,
+                tools=TOOLS
+            )
+        
+        msg = response.choices[0].message
 
-    msg = response.choices[0].message
-    if msg.tool_calls:
+        if not msg.tool_calls:
+            break
+
         messages.append(msg)
 
         for tool_call in msg.tool_calls:
             func_name = tool_call.function.name
-            func_args = json.loads(tool_call.function.arguments or "{}")
-            function = FUNCTION_NAME_TO_FUNCTION_MAP[func_name]
-            result = function(**func_args)
+
+            try:
+                func_args = json.loads(tool_call.function.arguments or "{}")
+                function = FUNCTION_NAME_TO_FUNCTION_MAP[func_name]
+                result = function(**func_args)
+
+            except Exception as e:
+                func_args = {}
+                result = f"Error while calling function {func_name}: {str(e)}"
+
             messages.append({
                 "role": "tool",
                 "tool_call_id": tool_call.id,
                 "content": str(result)
             })
 
-        #2nd call to llm
-        response = client.chat.completions.create(
-            model=os.getenv("MODEL"),
-            messages=messages,
-        )
-        msg = response.choices[0].message
+    else:
+        fallback_msg = {
+            "role": "assistant",
+            "content": "I couldn't complete the task within the maximum allowed steps."
+        }
+        messages.append(fallback_msg)
+        print("\nAssistant: " + fallback_msg["content"])
+        continue
 
     messages.append({
         "role": "assistant",

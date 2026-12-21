@@ -6,8 +6,11 @@ def get_current_time():
 
 def get_city_weather(city):
     url = f"https://wttr.in/{city}?format=3"
-    response = requests.get(url)
+    response = requests.get(url,timeout=10)
     return response.text
+
+def get_my_city():
+    return "New Delhi"
 
 #Tools = [{} ,{}]
 
@@ -39,10 +42,22 @@ TOOLS = [
                 "required": ["city"]
             }
         }
+    },
+    {
+        "name": "get_my_city",
+        "function": {
+            "name": "get_my_city",
+            "description": "Returns the name of the city where the user is located return it if user writes my home, my location, my city or similar phrases use only if city not provided",
+            "parameters": {
+                "type": "object",
+                "properties": {}
+            }
+        }
     }
 ]
 
 FUNCTION_NAME_TO_FUNCTION_MAP={
     "get_current_time": get_current_time,
-    "get_city_weather": get_city_weather
+    "get_city_weather": get_city_weather,
+    "get_my_city": get_my_city
 }
