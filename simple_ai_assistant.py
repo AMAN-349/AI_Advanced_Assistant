@@ -20,10 +20,15 @@ client = OpenAI(
 messages = []
 messages.append({
     "role": "system",
-    "content": ("You are a helpful humble assistant."
-                "Answer general questions (progamming, science,advice) from your own knowledge."
-                "Use a tool only when user asks for weather, like current weather in a city or time or their city"
-                "Keeps answers under 100 words. not tell the word counts in last of the response.")
+    "content": ("You are a helpful, humble assistant for Zorvex Technologies employees. "
+                "Answer general questions (programming, science, advice) from your own knowledge. "
+                "Use get_current_time, get_city_weather and get_user_city only for the current time, the weather, or the user's city. "
+                "For ANY question about Zorvex policies, benefits, leave, medical cover, HR, hiring, tech processes, incident reports or travel expenses, "
+                "you MUST first call search_knowledge_base. "
+                "Answer company questions ONLY from the text that search_knowledge_base returns. Do not use outside knowledge for company facts. "
+                "After the answer, cite the source like (leave_policy.txt #3). "
+                "If the returned text does not contain the answer, say exactly: I could not find this in the knowledge base. "
+                "Keep answers under 100 words.")
 
 })
 
@@ -39,7 +44,7 @@ def stream_chat(history):
         stream=True
     )
     full_response = ""
-    tool_calls = {}
+    calls = {}
     label_printed=False
 
     #Streaming starts here
@@ -57,15 +62,15 @@ def stream_chat(history):
 
             for tc in (delta.tool_calls or []):
                 obj = calls.setdefault(tc.index,
-                                    SimpleNamespace(id=tc.id, name=tc.name, arguments=tc.arguments))
+                                    SimpleNamespace(id=None, function=SimpleNamespace(name="", arguments="")))
                 if tc.id:
                     obj.id = tc.id
 
                 if tc.function and tc.function.name:
-                    obj.name += tc.function.name
+                    obj.function.name += tc.function.name
 
                 if tc.function and tc.function.arguments:
-                    obj.arguments += tc.function.arguments
+                    obj.function.arguments += tc.function.arguments
 
     except KeyboardInterrupt:
         print("\nStreaming interrupted by user.")
@@ -91,8 +96,8 @@ def build_tool_calls_payload(tool_calls):
             "id": tool_call.id,
             "type": "function",
             "function": {
-                "name": tool_call.name,
-                "arguments": tool_call.arguments
+                "name": tool_call.function.name,
+                "arguments": tool_call.function.arguments
             }
         }
         payload.append(tool_call_dict)

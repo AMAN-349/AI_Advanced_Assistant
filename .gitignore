@@ -12,3 +12,6 @@ __pycache__/
 
 #Environment variables
 .env
+
+# Vector store file
+vector_store.json
