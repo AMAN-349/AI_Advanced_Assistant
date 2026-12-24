@@ -16,3 +16,6 @@ __pycache__/
 # Vector store file
 vector_store.json
 chromadbStorage/
+
+#Chat history files
+chat_history/

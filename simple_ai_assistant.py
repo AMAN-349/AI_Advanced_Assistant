@@ -9,6 +9,7 @@ from dotenv import load_dotenv
 #local modules imports
 from Utilities.utilities import log
 from tools import TOOLS, run_tool_call
+from memory import list_chats, load_chat, save_chat
 
 load_dotenv()
 
@@ -17,8 +18,7 @@ client = OpenAI(
     api_key=os.getenv("API_KEY") #ollama not use it but we use openai style api
 )
 
-messages = []
-messages.append({
+SYSTEM_MESSAGE = {
     "role": "system",
     "content": ("You are a helpful, humble assistant for Zorvex Technologies employees. "
                 "Answer general questions (programming, science, advice) from your own knowledge. "
@@ -29,8 +29,10 @@ messages.append({
                 "After the answer, cite the source like (leave_policy.txt #3). "
                 "If the returned text does not contain the answer, say exactly: I could not find this in the knowledge base. "
                 "Keep answers under 100 words.")
+}
 
-})
+messages = [SYSTEM_MESSAGE]
+chat_file_path = None
 
 MAX_STEPS = 5
 
@@ -103,12 +105,81 @@ def build_tool_calls_payload(tool_calls):
         payload.append(tool_call_dict)
     return payload
 
+#Print the saved chats as a numbered list
+def show_chats(existing_chats):
+    chat_number = 1
+    for chat in existing_chats:
+        title= chat["title"]
+        count= chat["count"]
+        updated = chat["updated"]
+        print(f"{chat_number}. {title} ({count} messages, last updated: {updated})")
+        chat_number += 1
+
+#Before starting the chat loop, offer the user to resume the last chat if available
+existing_chats = list_chats()
+if existing_chats:
+    last_chat = existing_chats[0]
+    resume = input(f"Do you want to resume the last chat titled '{last_chat['title']}'? (y/n): ").strip().lower()
+    if resume == "y":
+        chat_data = load_chat(last_chat["path"])
+        if chat_data is not None:
+            messages = [SYSTEM_MESSAGE] + chat_data["messages"]
+            chat_file_path = last_chat["path"]
+            print(f"Resumed: {last_chat['title']} ({len(chat_data['messages'])} messages)")
+
+
 while True:
     user_input = input("\nAman: ")
 
     if user_input.lower() in ["exit", "quit"]:
         break
-    
+
+    # now user can also give command like /new, /chats, /resume
+
+    command = user_input.strip().lower()
+
+    if command == "/new":
+        messages=[SYSTEM_MESSAGE]
+        chat_file_path = None
+        print("Started a new chat. The old one is still saved")
+        continue
+
+    if command == "/chats":
+        existing_chats = list_chats()
+        if existing_chats:
+            show_chats(existing_chats)
+        else:
+            print("No existing chats found.")
+        continue
+
+    if command == "/resume":
+        existing_chats = list_chats()
+
+        if not existing_chats:
+            print("No existing chats found.")
+            continue
+
+        show_chats(existing_chats)
+        choice = input("Enter the number of the chat to resume (Press enter to cancel): ").strip()
+
+        if not choice:
+            continue
+
+        if not choice.isdigit() or not (1 <= int(choice) <= len(existing_chats)):
+            print("Invalid choice.")
+            continue
+
+        picked_chat = existing_chats[int(choice) - 1]
+        chat_data = load_chat(picked_chat["path"])
+        if chat_data is None:
+            print("That chat could not be loaded.")
+            continue
+
+        messages = [SYSTEM_MESSAGE] + chat_data["messages"]
+        chat_file_path = picked_chat["path"]
+        print(f"Resumed: {picked_chat['title']} ({len(chat_data['messages'])} messages)")
+        continue
+
     messages.append({
         "role": "user",
         "content": user_input
@@ -145,4 +216,11 @@ while True:
         }
         messages.append(fallback_msg)
         print("\nAssistant: " + fallback_msg["content"])
+        chat_file_path = save_chat(chat_file_path, messages[1:])
         continue
+
+    messages.append({
+        "role": "assistant",
+        "content": full_response
+    })
+    chat_file_path = save_chat(chat_file_path, messages[1:])
