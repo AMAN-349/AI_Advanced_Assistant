@@ -1,14 +1,16 @@
 #standard Library imports
 import os
 from types import SimpleNamespace
+import atexit
 
 #third-party imports
 from openai import OpenAI
 from dotenv import load_dotenv
 
 #local modules imports
+import mcp_client as mcp
 from Utilities.utilities import log
-from tools import TOOLS, run_tool_call
+from tools import TOOLS as LOCAL_TOOLS, run_tool_call as run_local_tool
 from memory import list_chats, load_chat, save_chat
 
 load_dotenv()
@@ -17,6 +19,11 @@ client = OpenAI(
     base_url=os.getenv("BASE_URL"),
     api_key=os.getenv("API_KEY") #ollama not use it but we use openai style api
 )
+
+#Connect to MCP server and make sure it is stopped when the program ends
+mcp.start()
+atexit.register(mcp.stop)
+TOOLS = LOCAL_TOOLS + mcp.TOOLS
 
 SYSTEM_MESSAGE = {
     "role": "system",
@@ -104,6 +111,13 @@ def build_tool_calls_payload(tool_calls):
         }
         payload.append(tool_call_dict)
     return payload
+
+# The router which decides where the tool call should be executed (MCP server or local tools)
+def run_tool(tool_call):
+    if tool_call.function.name in mcp.NAMES:
+        return mcp.run_tool(tool_call)
+    else:
+        return run_local_tool(tool_call)
 
 #Print the saved chats as a numbered list
 def show_chats(existing_chats):
@@ -201,7 +215,7 @@ while True:
         })
 
         for tool_call in tool_calls:
-            result = run_tool_call(tool_call)
+            result = run_tool(tool_call)
             
             messages.append({
                 "role": "tool",

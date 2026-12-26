@@ -4,17 +4,11 @@ import json
 from Utilities.utilities import log
 from rag import search
 
-def get_current_time():
-    return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-
 def get_city_weather(city):
     url = f"https://wttr.in/{city}?format=3"
     response = requests.get(url,timeout=10)
     response.raise_for_status()
     return response.text
-
-def get_my_city():
-    return "New Delhi"
 
 def search_knowledge_base(query):
     results = search(query,2)
@@ -55,17 +49,6 @@ def run_tool_call(tool_call):
 
 TOOLS = [
     {
-        "name": "get_current_time",
-        "function" : {
-            "name" : "get_current_time",
-            "description": "Returns the current date and time in the format YYYY-MM-DD HH:MM:SS",
-            "parameters": {
-                "type": "object",
-                "properties": {}
-            }
-        }
-    },
-    {
         "name": "get_city_weather",
         "function": {
             "name": "get_city_weather",
@@ -79,17 +62,6 @@ TOOLS = [
                     }
                 },
                 "required": ["city"]
-            }
-        }
-    },
-    {
-        "name": "get_my_city",
-        "function": {
-            "name": "get_my_city",
-            "description": "Returns the name of the city where the user is located return it if user writes my home, my location, my city or similar phrases use only if city not provided",
-            "parameters": {
-                "type": "object",
-                "properties": {}
             }
         }
     },
@@ -115,8 +87,6 @@ TOOLS = [
 ]
 
 FUNCTION_NAME_TO_FUNCTION_MAP={
-    "get_current_time": get_current_time,
     "get_city_weather": get_city_weather,
-    "get_my_city": get_my_city,
     "search_knowledge_base": search_knowledge_base
 }
